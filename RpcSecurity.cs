@@ -8,6 +8,9 @@ namespace RpcGuardKit;
 /// <summary>Small, composable validation helpers for server-side RPC request handlers.</summary>
 public static class RpcSecurity
 {
+    // The first use of any kit type prints the liveness marker.
+    static RpcSecurity() => KitLive.Announce();
+
     // Godot 4.6 auto-attaches an OfflineMultiplayerPeer to every SceneTree, so
     // Multiplayer.IsServer() reports true (unique id defaults to 1) even with
     // no real peer connected. Left unguarded, a single-player/no-network build
@@ -62,8 +65,11 @@ public sealed class RpcRateLimiter
     private readonly record struct Window(long StartedMs, int Count);
 
 #nullable enable
-    public RpcRateLimiter(Func<long>? nowMs = null) =>
+    public RpcRateLimiter(Func<long>? nowMs = null)
+    {
+        KitLive.Announce();
         _nowMs = nowMs ?? (() => (long)Time.GetTicksMsec());
+    }
 #nullable restore
 
     public bool Allow(long peerId, string action, int maximum, long windowMs)
@@ -95,8 +101,11 @@ public sealed class RpcCooldowns
     private readonly System.Collections.Generic.Dictionary<(long Peer, string Action), long> _nextAllowed = new();
 
 #nullable enable
-    public RpcCooldowns(Func<long>? nowMs = null) =>
+    public RpcCooldowns(Func<long>? nowMs = null)
+    {
+        KitLive.Announce();
         _nowMs = nowMs ?? (() => (long)Time.GetTicksMsec());
+    }
 #nullable restore
 
     public bool TryConsume(long peerId, string action, long cooldownMs)

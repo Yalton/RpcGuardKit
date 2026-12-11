@@ -11,28 +11,49 @@ per-peer/per-action cooldown tracker. Dependency-free — only `using Godot` /
 |------|------|
 | `RpcSecurity.cs` | `public static class RpcSecurity` — `RequireServer`, `RequireKnownSender`, `RequireSender`, `RequireState<TState>`, `WithinDistance`, `HasLineOfSight`, `Reject`. Plus `RpcRateLimiter` and `RpcCooldowns`, two small instantiable classes. |
 | `Log.cs` | Minimal `GD.PushWarning` shim, tagged `[RpcGuardKit]`. `Reject(...)` is the only call site, but it exists, so the shim ships. |
+| `KitLive.cs` | Prints the `[RpcGuardKit] live` marker once per process. |
 
 ## Install
 
-The repository is private, so whoever installs it needs access to
-`repo.billbert.co`.
-
-As a submodule, if you want `git pull` to bring updates:
-
 ```bash
-git submodule add git@repo.billbert.co:yalt/RpcGuardKit.git addons/RpcGuardKit
+git submodule add git@repo.billbert.co:artifactory/RpcGuardKit.git addons/RpcGuardKit
 ```
 
-Or copy the folder into `res://addons/RpcGuardKit/`. There is no build step and no
-dependencies, so a plain copy works exactly as well and is easier to edit in
-place — which the porting caveats below assume you may want to.
+Submodule only: do not copy or edit the kit's files. If you already committed the
+folder inline, `git rm -r --cached addons/RpcGuardKit` first; `git submodule add`
+refuses a path that is already in the index.
 
-If you already committed the folder inline, `git rm -r --cached addons/RpcGuardKit`
-first; `git submodule add` refuses a path that is already in the index.
+## Wiring
+
+No autoload and no setup step. Guard each server-side RPC handler at its top:
+
+```csharp
+using Godot;
+using RpcGuardKit;
+
+public partial class PlayerActions : Node
+{
+    private readonly RpcRateLimiter _limiter = new();   // prints "[RpcGuardKit] live" once
+    private readonly RpcCooldowns _cooldowns = new();
+
+    [Rpc(MultiplayerApi.RpcMode.AnyPeer)]
+    private void RequestDash()
+    {
+        if (!RpcSecurity.RequireServer(this, nameof(RequestDash))) return;
+        if (!RpcSecurity.RequireKnownSender(this, nameof(RequestDash), out var sender)) return;
+        if (!_limiter.Allow(sender, nameof(RequestDash), maximum: 10, windowMs: 1000)) return;
+        if (!_cooldowns.TryConsume(sender, "dash", cooldownMs: 500)) return;
+        GD.Print($"peer {sender} dashes");
+    }
+}
+```
+
+Running the game prints `[RpcGuardKit] live` once, when the first limiter or
+cooldown table is created or `RpcSecurity` is first used.
 
 ## Setup
 
-1. Copy/clone this folder to `res://addons/RpcGuardKit/`.
+1. Install the submodule (see Install).
 2. No autoload to register — this module is static helpers plus two
    instantiable classes. Call `RpcSecurity.*` directly, and construct
    `RpcRateLimiter`/`RpcCooldowns` wherever your server-side handler code

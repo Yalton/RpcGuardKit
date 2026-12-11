@@ -1,0 +1,20 @@
+name: RpcGuardKit
+ecosystem: godot-csharp
+version: 0.1.0
+summary: "Server-side RPC guards: sender and state checks, rate limits and per-action cooldowns."
+replaces:
+  - "validating who sent a multiplayer RPC"
+  - "rejecting RPCs from clients that should only run on the server"
+  - "rate limiting RPC spam per player"
+  - "per-player cooldowns on networked actions"
+  - "distance and state checks against cheating clients"
+install: "git submodule add git@repo.billbert.co:artifactory/RpcGuardKit.git addons/RpcGuardKit"
+setup: []
+entry:
+  - "RpcSecurity"
+  - "RpcRateLimiter"
+  - "RpcCooldowns"
+liveness: "[RpcGuardKit] live"
+docs: README.md
+example: README.md#wiring
+test: "godot --headless --path ../RpcGuardKit.demo -- --smoke"
